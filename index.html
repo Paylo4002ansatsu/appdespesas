@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Meu mês</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14213d">
+<meta name="description" content="Controle pessoal de entradas, saídas e dívidas do mês.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Meu mês">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="month">
+    <button id="prev" aria-label="Mês anterior">‹</button>
+    <strong id="monthLabel"></strong>
+    <button id="next" aria-label="Próximo mês">›</button>
+  </div>
+  <p class="hero-label">Sobra do mês</p>
+  <p class="hero" id="sobra">R$ 0,00</p>
+  <div class="trio">
+    <div><span>Entradas</span><b id="ent" class="pos">0</b></div>
+    <div><span>Saídas</span><b id="sai" class="neg">0</b></div>
+  </div>
+</header>
+
+<nav class="tabs" role="tablist">
+  <button role="tab" id="tab-mes" aria-selected="true">Geral</button>
+  <button role="tab" id="tab-div" aria-selected="false">Dívidas</button>
+</nav>
+
+<main>
+  <section id="view-mes"><ul id="txList" class="list"></ul></section>
+  <section id="view-div" hidden>
+    <div id="debtSummary" class="sumgrid"></div>
+    <ul id="debtList" class="list"></ul>
+  </section>
+  <div class="backup">
+    <button id="export">Baixar backup</button>
+    <button id="importBtn">Restaurar backup</button>
+    <input type="file" id="importFile" accept="application/json" hidden>
+  </div>
+</main>
+
+<button class="fab" id="add" aria-label="Adicionar">+</button>
+
+<dialog id="txDlg">
+  <form id="txForm">
+    <h2 id="txTitle">Novo lançamento</h2>
+    <input type="hidden" id="t-id">
+    <div class="seg">
+      <label><input type="radio" name="t-type" value="out" checked> Saída</label>
+      <label><input type="radio" name="t-type" value="in"> Entrada</label>
+      <label id="opt-debt"><input type="radio" name="t-type" value="debt"> Dívida</label>
+    </div>
+    <label>Descrição<input id="t-desc" required maxlength="60" placeholder="Ex.: Conta de luz"></label>
+    <label>Valor (R$)<input id="t-value" class="money" type="text" inputmode="decimal" autocomplete="off" placeholder="0,00" required></label>
+    <label>Data<input id="t-date" type="date" required></label>
+    <div class="actions">
+      <button type="button" id="t-del" class="danger" hidden>Excluir</button>
+      <button type="button" class="ghost" data-close>Cancelar</button>
+      <button type="submit" class="primary">Salvar</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="debtDlg">
+  <form id="debtForm">
+    <h2 id="dTitle">Nova dívida</h2>
+    <input type="hidden" id="d-id">
+    <label>Nome<input id="d-name" required maxlength="60" placeholder="Ex.: Cartão, empréstimo"></label>
+    <label>Valor total (R$)<input id="d-total" class="money" type="text" inputmode="decimal" autocomplete="off" placeholder="0,00" required></label>
+    <label>Número de parcelas<input id="d-n" type="number" min="1" step="1" inputmode="numeric" value="1" required></label>
+    <label>Parcelas já pagas<input id="d-paid" type="number" min="0" step="1" inputmode="numeric" value="0" required></label>
+    <div class="actions">
+      <button type="button" id="d-del" class="danger" hidden>Excluir</button>
+      <button type="button" class="ghost" data-close>Cancelar</button>
+      <button type="submit" class="primary">Salvar</button>
+    </div>
+  </form>
+</dialog>
+
+<script src="vendor/sweetalert2.all.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
