@@ -16,9 +16,9 @@
 <body>
 <header class="top">
   <div class="month">
-    <button id="prev" aria-label="Mês anterior">‹</button>
+    <button id="prev" class="icon-btn" aria-label="Mês anterior"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
     <strong id="monthLabel"></strong>
-    <button id="next" aria-label="Próximo mês">›</button>
+    <button id="next" class="icon-btn" aria-label="Próximo mês"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
   </div>
   <p class="hero-label">Sobra do mês</p>
   <p class="hero" id="sobra">R$ 0,00</p>
@@ -30,11 +30,13 @@
 
 <nav class="tabs" role="tablist">
   <button role="tab" id="tab-mes" aria-selected="true">Geral</button>
+  <button role="tab" id="tab-cat" aria-selected="false">Categorias</button>
   <button role="tab" id="tab-div" aria-selected="false">Dívidas</button>
 </nav>
 
 <main>
   <section id="view-mes"><ul id="txList" class="list"></ul></section>
+  <section id="view-cat" hidden><div id="catView"></div></section>
   <section id="view-div" hidden>
     <div id="debtSummary" class="sumgrid"></div>
     <ul id="debtList" class="list"></ul>
@@ -46,7 +48,7 @@
   </div>
 </main>
 
-<button class="fab" id="add" aria-label="Adicionar">+</button>
+<button class="fab" id="add" aria-label="Adicionar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
 
 <dialog id="txDlg">
   <form id="txForm">
@@ -59,9 +61,14 @@
     </div>
     <label>Descrição<input id="t-desc" required maxlength="60" placeholder="Ex.: Conta de luz"></label>
     <label>Valor (R$)<input id="t-value" class="money" type="text" inputmode="decimal" autocomplete="off" placeholder="0,00" required></label>
-    <label>Data<input id="t-date" type="date" required></label>
+    <label>Categoria<select id="t-cat"></select></label>
+    <label>Data / vencimento<input id="t-date" type="date" required></label>
+    <label class="check" id="t-paid-wrap"><input type="checkbox" id="t-paid"><span>Já está paga</span></label>
+    <label class="check" id="t-rec-wrap"><input type="checkbox" id="t-rec"><span>Repetir todo mês (conta fixa)</span></label>
+    <p class="note" id="t-recinfo" hidden>↻ Esta conta se repete todo mês.</p>
     <div class="actions">
       <button type="button" id="t-del" class="danger" hidden>Excluir</button>
+      <button type="button" id="t-stop" hidden>Parar de repetir</button>
       <button type="button" class="ghost" data-close>Cancelar</button>
       <button type="submit" class="primary">Salvar</button>
     </div>
@@ -75,7 +82,9 @@
     <label>Nome<input id="d-name" required maxlength="60" placeholder="Ex.: Cartão, empréstimo"></label>
     <label>Valor total (R$)<input id="d-total" class="money" type="text" inputmode="decimal" autocomplete="off" placeholder="0,00" required></label>
     <label>Número de parcelas<input id="d-n" type="number" min="1" step="1" inputmode="numeric" value="1" required></label>
+    <label>Mês da 1ª parcela<input id="d-start" type="month" pattern="\d{4}-\d{2}" placeholder="2026-12" required></label>
     <label>Parcelas já pagas<input id="d-paid" type="number" min="0" step="1" inputmode="numeric" value="0" required></label>
+    <p class="note">Se já pagou parcelas, informe o mês da 1ª e quantas já foram pagas.</p>
     <div class="actions">
       <button type="button" id="d-del" class="danger" hidden>Excluir</button>
       <button type="button" class="ghost" data-close>Cancelar</button>
