@@ -12,6 +12,8 @@ const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 
 const brl = v => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const today = () => new Date().toLocaleDateString('sv-SE');
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+// Remove emojis e símbolos decorativos de nomes digitados ou vindos de dados antigos
+const semEmoji = s => String(s).replace(/[\p{Extended_Pictographic}\p{Regional_Indicator}\u200d\ufe0f\u20e3]/gu, '').replace(/\s+/g, ' ').trim();
 const ymOf = d => d.slice(0, 7);
 const fmtDay = d => d.slice(8) + '/' + d.slice(5, 7);
 const parts = m => m.split('-').map(Number);
@@ -55,10 +57,10 @@ async function avisoNoDialog(dlg, title, text, focusSel) {
 }
 
 /* 3. Dados -------------------------------------------------- */
-const CATS_OUT = ['🏠 Moradia', '🛒 Mercado', '🍽️ Restaurantes', '🚗 Transporte', '💊 Saúde', '🎓 Educação', '🎉 Lazer', '📱 Contas e assinaturas', '🛍️ Compras', '📦 Outros'];
-const CATS_IN = ['💼 Salário', '💸 Renda extra', '📦 Outros'];
-const DEF_CAT = '📦 Outros';
-const CAT_DEBT = '💳 Dívidas';
+const CATS_OUT = ['Moradia', 'Mercado', 'Restaurantes', 'Transporte', 'Saúde', 'Educação', 'Lazer', 'Contas e assinaturas', 'Compras', 'Outros'];
+const CATS_IN = ['Salário', 'Renda extra', 'Outros'];
+const DEF_CAT = 'Outros';
+const CAT_DEBT = 'Dívidas';
 
 const fresh = () => ({ v: 2, tx: [], debts: [], recurring: [], skip: [], budgets: {}, cats: { out: [...CATS_OUT], in: [...CATS_IN] } });
 
@@ -66,16 +68,23 @@ const fresh = () => ({ v: 2, tx: [], debts: [], recurring: [], skip: [], budgets
 function normalize(d) {
   if (!d || !Array.isArray(d.tx) || !Array.isArray(d.debts)) return fresh();
   const s = fresh(), cm = ymOf(today());
-  s.tx = d.tx.map(t => ({ cat: DEF_CAT, paid: true, ...t }));
+  s.tx = d.tx.map(t => ({ paid: true, ...t, cat: semEmoji(t.cat || DEF_CAT) || DEF_CAT }));
   s.debts = d.debts.map(x => {
     if (x.start) return { ...x, paidIdx: Array.isArray(x.paidIdx) ? x.paidIdx : [] };
     const p = Math.min(x.n, Math.max(0, x.paid | 0)); // formato antigo: contador de parcelas pagas
     return { id: x.id, name: x.name, total: x.total, n: x.n, start: addMonths(cm, -p), paidIdx: Array.from({ length: p }, (_, i) => i) };
   });
-  if (Array.isArray(d.recurring)) s.recurring = d.recurring;
+  if (Array.isArray(d.recurring)) s.recurring = d.recurring.map(r => ({ ...r, cat: semEmoji(r.cat || DEF_CAT) || DEF_CAT }));
   if (Array.isArray(d.skip)) s.skip = d.skip;
-  if (d.budgets && typeof d.budgets === 'object') s.budgets = d.budgets;
-  if (d.cats && Array.isArray(d.cats.out) && Array.isArray(d.cats.in)) s.cats = { out: d.cats.out, in: d.cats.in };
+  if (d.budgets && typeof d.budgets === 'object') {
+    for (const [k, v] of Object.entries(d.budgets)) { const c = semEmoji(k); if (c) s.budgets[c] = Math.max(s.budgets[c] || 0, v); }
+  }
+  if (d.cats && Array.isArray(d.cats.out) && Array.isArray(d.cats.in)) {
+    const limpa = l => [...new Set(l.map(semEmoji).filter(Boolean))];
+    s.cats = { out: limpa(d.cats.out), in: limpa(d.cats.in) };
+    if (!s.cats.out.length) s.cats.out = [...CATS_OUT];
+    if (!s.cats.in.length) s.cats.in = [...CATS_IN];
+  }
   return s;
 }
 function load() { try { return normalize(JSON.parse(localStorage.getItem(KEY))); } catch (e) { return fresh(); } }
@@ -145,7 +154,7 @@ function txRow(t) {
   const lead = out ? chkBtn(`data-chk-tx="${t.id}"`, t.paid, t.paid ? 'Desmarcar como paga' : 'Marcar como paga') : '<span class="dot" aria-hidden="true">+</span>';
   return `<li class="item${out && t.paid ? ' is-paid' : ''}">${lead}
     <button class="main" data-tx="${t.id}"><b>${esc(t.desc)}</b>
-      <small>${esc(t.cat)} · ${fmtDay(t.date)}${t.recId ? ' · ↻ fixa' : ''}${st ? ` · <span class="st ${st.cls}">${st.txt}</span>` : ''}</small></button>
+      <small>${esc(t.cat)} · ${fmtDay(t.date)}${t.recId ? ' · fixa' : ''}${st ? ` · <span class="st ${st.cls}">${st.txt}</span>` : ''}</small></button>
     <span class="val ${out ? 'neg' : 'pos'}">${out ? '−' : '+'} ${brl(t.value)}</span></li>`;
 }
 
@@ -163,7 +172,7 @@ function debtCard(d) {
   const info = inRange ? `Parcela ${idx + 1} de ${d.n} neste mês · ${brl(parcela(d))}`
     : idx < 0 ? `Começa em ${monthShort(d.start)}` : `Última parcela em ${monthShort(addMonths(d.start, d.n - 1))}`;
   const on = inRange && d.paidIdx.includes(idx);
-  const toggle = inRange ? `<button class="toggle${on ? ' on' : ''}" data-chk-debt="${d.id}|${idx}" aria-pressed="${on}">${on ? '✓ Parcela do mês paga' : 'Marcar parcela do mês como paga'}</button>` : '';
+  const toggle = inRange ? `<button class="toggle${on ? ' on' : ''}" data-chk-debt="${d.id}|${idx}" aria-pressed="${on}">${on ? 'Parcela do mês paga' : 'Marcar parcela do mês como paga'}</button>` : '';
   return `<li class="item debt"><div class="row"><b>${esc(d.name)}</b><span class="val">${done >= d.n ? 'Quitada' : brl(falta) + ' a pagar'}</span></div>
     <small>${done} de ${d.n} pagas · ${info}</small>
     <div class="bar"><i style="width:${pct}%"></i></div>
@@ -270,7 +279,7 @@ const curType = () => document.querySelector('input[name=t-type]:checked').value
 function fillCats(type, selected) {
   const base = state.cats[type];
   const list = selected && !base.includes(selected) ? [...base, selected] : base;
-  $('#t-cat').innerHTML = list.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('') + '<option value="__new">＋ Nova categoria…</option>';
+  $('#t-cat').innerHTML = list.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('') + '<option value="__new">Criar nova categoria…</option>';
   $('#t-cat').value = selected && list.includes(selected) ? selected : (base.includes(DEF_CAT) ? DEF_CAT : base[0]);
   lastCat = $('#t-cat').value;
 }
@@ -315,9 +324,9 @@ $('#t-cat').addEventListener('change', async () => {
   const type = curType(), dlg = $('#txDlg');
   dlg.close();
   const r = await S.fire({
-    title: 'Nova categoria', input: 'text', inputAttributes: { maxlength: 24, autocomplete: 'off' }, inputPlaceholder: 'Ex.: 🐶 Pets',
+    title: 'Nova categoria', input: 'text', inputAttributes: { maxlength: 24, autocomplete: 'off' }, inputPlaceholder: 'Ex.: Pets',
     showCancelButton: true, confirmButtonText: 'Criar', cancelButtonText: 'Cancelar',
-    preConfirm: v => { v = (v || '').trim(); if (!v) { Swal.showValidationMessage('Digite um nome.'); return false; } return v; }
+    preConfirm: v => { v = semEmoji(v || ''); if (!v) { Swal.showValidationMessage('Digite um nome.'); return false; } return v; }
   });
   let chosen = lastCat;
   if (r.isConfirmed) { if (!state.cats[type].includes(r.value)) { state.cats[type].push(r.value); save(); } chosen = r.value; }
